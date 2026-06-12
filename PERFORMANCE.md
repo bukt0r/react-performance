@@ -76,19 +76,93 @@ Before optimization, every interaction triggers a full re-render of the `App` co
 
 ---
 
+## Phase 2: Optimizations Applied
+
+| Technique | Where |
+|-----------|-------|
+| `useMemo` | Filtered/sorted country list, `rowProps` for virtualized list |
+| `useCallback` | All event handlers in `App` |
+| `React.memo` | `CountryList`, `CountryCard`, `DataTable`, `SearchBar`, `YearSelector`, `ColumnModal` |
+| Stable `key` props | `country.id` in list, `column` name in table rows |
+| Virtualization | `react-window` `List` in `CountryList` |
+
+---
+
 ## Phase 3: Final Profiling (After Optimization)
 
-> Fill in after applying optimizations.
+### Observations
+
+After optimization, render duration dropped by **69–83%** across all interactions. The flame charts now show only a handful of visible `CountryCard` components instead of hundreds. Memoized components appear as `(Memo)` in the profiler — `SearchBar` and `YearSelector` no longer re-render when unrelated state changes. Virtualization limits DOM nodes to visible rows only (~12 cards instead of the full dataset).
+
+---
 
 ### Comparison summary
 
-| Interaction | Baseline commit | Optimized commit | Improvement |
+| Interaction | Baseline render | Optimized render | Improvement |
 |-------------|-----------------|------------------|-------------|
-| Sorting countries | 207.9ms | | |
-| Searching for a country | 134.3ms | | |
-| Selecting a different year | 206.3ms | | |
-| Toggling columns | 181.5ms | | |
+| Sorting countries | 207.9ms | 47.8ms | **77.0%** |
+| Searching for a country | 134.3ms | 41.6ms | **69.0%** |
+| Selecting a different year | 206.3ms | 41.5ms | **79.9%** |
+| Toggling columns | 181.5ms | 30.1ms | **83.4%** |
 
-### Optimized profiling details
+> Improvement = `(baseline − optimized) / baseline × 100`
 
-<!-- Add screenshots and metrics for each interaction after optimization -->
+---
+
+### 1. Sorting countries
+
+| Metric | Baseline | Optimized |
+|--------|----------|-----------|
+| Commit duration | 207.9ms | 47.8ms |
+| Render duration | 207.9ms | 47.8ms |
+
+**Flame chart:**
+
+![Sorting - optimized flame chart](./public/screenshots/after-sort.png)
+
+**Notes:** `App` (8.9ms self). `CountryList (Memo)` takes 25.9ms — only ~12 visible cards rendered via virtualization instead of the entire dataset.
+
+---
+
+### 2. Searching for a country
+
+| Metric | Baseline | Optimized |
+|--------|----------|-----------|
+| Commit duration | 134.3ms | 41.6ms |
+| Render duration | 134.3ms | 41.6ms |
+
+**Flame chart:**
+
+![Search - optimized flame chart](./public/screenshots/after-search.png)
+
+**Notes:** `App` (10.3ms self). `CountryList (Memo)` takes 20ms with a single visible `CountryCard` — previously all items were rendered even when filtered to one result.
+
+---
+
+### 3. Selecting a different year
+
+| Metric | Baseline | Optimized |
+|--------|----------|-----------|
+| Commit duration | 206.3ms | 41.5ms |
+| Render duration | 206.3ms | 41.5ms |
+
+**Flame chart:**
+
+![Year change - optimized flame chart](./public/screenshots/after-year.png)
+
+**Notes:** `App` (11ms self). `CountryList (Memo)` takes 16.5ms. Only visible cards re-render; memoized cards with unchanged props are skipped.
+
+---
+
+### 4. Toggling columns
+
+| Metric | Baseline | Optimized |
+|--------|----------|-----------|
+| Commit duration | 181.5ms | 30.1ms |
+| Render duration | 181.5ms | 30.1ms |
+
+**Flame chart:**
+
+![Column toggle - optimized flame chart](./public/screenshots/after-columns.png)
+
+**Notes:** `App` (9.3ms self). `CountryList (Memo)` takes 16.3ms — largest improvement (83.4%) thanks to virtualization combined with `React.memo` on `DataTable` and `CountryCard`.
