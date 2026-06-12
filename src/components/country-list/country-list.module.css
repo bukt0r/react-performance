@@ -1,3 +1,4 @@
 .countryList {
+  height: calc(100vh - 220px);
   padding: 16px;
 }
